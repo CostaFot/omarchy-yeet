@@ -27,8 +27,10 @@ canonical idioms (framing, ack, detach, notifications).
   each row `Quickshell.execDetached`-ing `scripts/plugin-share`. Rows are
   filtered by `scripts/plugin-status` (JSON probe re-run on every open):
   missing app hides its section, missing yt-dlp hides video rows, no host
-  manifest in any supported browser adds a "Set up browser sharing…" row
-  that runs install.sh in a floating terminal.
+  manifest in any supported browser (or Folio installed without the
+  `~/.local/share/folio/plugins/yeet` link, i.e. an install from before
+  Folio support) adds a "Set up browser sharing…" row that runs install.sh
+  in a floating terminal.
 - `scripts/plugin-share <app> <clipboard|text|file|video> [payload]` —
   builds the same framed JSON the extension sends (python3 one-liner for
   the 4-byte LE frame) and pipes it into the bundled host. Clipboard mode
@@ -60,14 +62,29 @@ canonical idioms (framing, ack, detach, notifications).
   Kinds: `text` (clipboard + focus app), `file` (path on disk), `blob`
   (base64 → write to `$SHARE_DIR`, uniquify browser-style), `video`
   (yt-dlp in a detached systemd unit), `error` (toast only).
-- `nautilus/yeet.py` — nautilus-python extension (modeled on the
+- `folio/yeet/` — Folio plugin (Folio is Omarchy's Files since 2026-12; it
+  replaced Nautilus, and nautilus-python with it). Folio never loads code: it
+  runs commands and reads their JSON (`/usr/share/doc/folio/plugins.md` is
+  the whole interface). `manifest.json` declares Share > Telegram / Viber
+  (`menu: share`, `files`, `single`); `status` is the poll (every 600s, on
+  F5, at start) that offers each entry only while plugin-status sees the
+  app; `share <app> <file>` runs `scripts/plugin-share <app> file <file>`.
+  Both resolve the repo with `readlink -f`, so they need no baked-in paths.
+  `install.sh` symlinks `~/.local/share/folio/plugins/yeet` → this folder
+  (the link name is the plugin id). Two deep on purpose: the marketplace
+  reads any one-deep `manifest.json` as a plugin manifest. See the Folio
+  constraint below.
+- `nautilus/yeet.py` — nautilus-python extension, kept for people still on
+  Nautilus (modeled on the
   localsend.py it sits next to): "Share to Telegram/Viber" on a single
   selected file, piping a `kind: file` framed message into the host. Finds
   the host via the first browser host manifest's `path` field (no baked-in
   paths); items hide when no manifest exists. Single-file only: Telegram's
   forward picker and Viber's clipboard don't stack across a multi-selection.
-  Installed as a symlink by `install.sh` (removed by `--uninstall`);
-  Nautilus loads extensions at startup, so changes need `nautilus -q`.
+  Installed as a symlink by `install.sh` (removed by `--uninstall`, and by
+  a plain run once `libnautilus-python.so` is gone, which is what Omarchy's
+  switch to Folio left behind); Nautilus loads extensions at startup, so
+  changes need `nautilus -q`.
 - `install.sh` — the extension ID is pinned by the `key` field COMMITTED in
   `browser/extension/manifest.json` (public key only; ID = sha256 of DER pubkey,
   first 32 hex chars mapped 0-9a-f→a-p → `oehfaclnoafdfecmghpojgolkdheebmk`).
@@ -76,7 +93,8 @@ canonical idioms (framing, ack, detach, notifications).
   writes, per detected browser (the `BROWSERS` table: Brave, Chromium —
   detection is `command -v` on the binary), the host manifest into that
   browser's `NativeMessagingHosts/` dir and the `--load-extension` flag
-  entry into its flags file, plus the nautilus symlink. The browser config
+  entry into its flags file, plus the Folio and nautilus symlinks (each only
+  where that file manager is installed). The browser config
   paths live in THREE files that must stay in sync: install.sh (`BROWSERS`),
   scripts/plugin-status (probe list), nautilus/yeet.py (`HOST_MANIFESTS`).
   The old generate-key.pem-and-inject path survives as a fallback for forks
@@ -121,7 +139,34 @@ user-facing mechanism.
 - **Viber**: no CLI at all. Its input accepts pasted `image/*` data ONLY.
   `text/uri-list` pastes as literal text; raw `video/mp4` data does nothing
   (all verified by driving the real app). Non-image files therefore use:
-  focus Viber + `setsid -f nautilus --select <file>` + "drag it in" toast.
+  focus Viber + open the file manager with the file selected + "drag it in"
+  toast. The file manager is reached through the freedesktop
+  `org.freedesktop.FileManager1.ShowItems` D-Bus call (`busctl --user call
+  … ass 1 <file-uri> ""`), not a CLI: it was `nautilus --select` until
+  Omarchy swapped Nautilus for Folio and that silently stopped opening
+  anything. Folio, Nautilus and the rest implement ShowItems; D-Bus starts
+  the file manager as its own service, so the call returns at once and
+  nothing it opens is the host's child (verified 2026-12 against Folio).
+  ShowItems always opens a NEW window, even when the share came from Files
+  and the user's window is right there; Costa is fine with that (2026-12).
+  A "skip it when Viber is on the same workspace" check was built and
+  dropped: Viber usually sits in the tray with no window, so the check
+  rarely fired, and it cost a message field plus a hyprctl dependency.
+- **Folio actions** (verified 2026-12, Folio 0.8.4): Folio starts each
+  plugin command in a process group of its own and kills the whole group
+  when the command returns. wl-copy's background clipboard server forks into
+  the caller's group, so Viber's pasted image died with the action — tested
+  with a group kill: plain run loses wl-copy, `setsid -w` keeps it. Hence
+  `folio/yeet/share` execs `setsid -w` (new session, and -w still hands
+  Folio the exit status and the last stderr line, which it shows as the
+  error). Folio accepts the symlinked plugin folder, but skips a plugin
+  folder, `manifest.json` or command that group/other can write — install.sh
+  runs `chmod -R go-w` on `folio/yeet` for checkouts made under a 002 umask.
+  It reads plugins at start and on F5 only, and reports skipped/broken
+  plugins on stderr only (`folio --file-manager-service 2>log` to see them).
+  Testing by keyboard: Alt+Enter opens the context menu, Share is two Up
+  presses from the bottom. LocalSend's own Folio plugin means Share shows
+  even without ours, so check the submenu, not the Share row.
 - **cgroup kills**: the video worker runs under
   `systemd-run --user --collect -p KillMode=process`. Without KillMode,
   unit cleanup reaps forked helpers — the wl-copy serving the clipboard
@@ -258,6 +303,10 @@ facts learned building it, don't re-derive:
   local checkout (`~/Work/omarchy-messenger-share`), so
   `omarchy plugin update costafot.yeet` pulls committed local
   work — handy for dev, but remember end users' clones point at GitHub.
+
+Folio menu changes: F5 in an open Files window re-reads plugins (the
+symlink means no reinstall). Run the commands the way Folio does to check
+them: `cd folio/yeet && ./status` should print the available actions.
 
 ## Deferred / ideas
 

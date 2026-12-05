@@ -28,8 +28,8 @@ Panel {
   readonly property string omarchyBin: (Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy") + "/bin"
 
   // Environment probe (scripts/plugin-status): which messengers exist,
-  // whether yt-dlp is there for the video rows, and whether the browser
-  // half is installed. Re-probed on every open so a just-installed app
+  // whether yt-dlp is there for the video rows, and whether the right-click
+  // half (browser extension, Files menu) is installed. Re-probed on every open so a just-installed app
   // shows up without a shell restart.
   property var status: ({ telegram: true, viber: true, ytdlp: true, extension: true })
 

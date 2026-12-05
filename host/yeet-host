@@ -40,7 +40,6 @@ focus_telegram() {
 focus_viber() {
   omarchy-launch-or-focus 'viber(pc)?' 'uwsm-app -- viber' </dev/null >/dev/null 2>&1 || true
 }
-
 telegram_send_file() {
   # Telegram is single-instance: a second invocation forwards the file to the
   # running app, which opens its "Send to..." chat picker.
@@ -48,7 +47,7 @@ telegram_send_file() {
 }
 
 viber_send_file() {
-  local file="$1" mime
+  local file="$1" mime uri
   mime=$(file --brief --mime-type "$file")
   if [[ $mime == image/* ]]; then
     # Viber's input accepts pasted image data...
@@ -60,9 +59,13 @@ viber_send_file() {
     # so hand anything else over as a drag: raise Viber, then open Files with
     # the file already selected beside it.
     focus_viber
-    # setsid -f: nautilus does not daemonize, and a synchronous call would
-    # block this host on it. Safe in the worker too thanks to KillMode=process.
-    setsid -f nautilus --select "$file" </dev/null >/dev/null 2>&1 || true
+    # The freedesktop FileManager1 interface rather than one file manager's
+    # CLI: Folio, Omarchy's Files, implements it, and so do Nautilus and the
+    # rest. D-Bus starts the file manager as a service of its own, so this
+    # returns at once and nothing it opens is our child.
+    uri=$(python3 -c 'import pathlib, sys; print(pathlib.Path(sys.argv[1]).absolute().as_uri())' "$file")
+    busctl --user call org.freedesktop.FileManager1 /org/freedesktop/FileManager1 \
+      org.freedesktop.FileManager1 ShowItems ass 1 "$uri" "" </dev/null >/dev/null 2>&1 || true
     omarchy-notification-send -g 󰇚 "Drag the file into your Viber chat" "$(basename "$file")"
   fi
 }

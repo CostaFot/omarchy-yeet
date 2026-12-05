@@ -33,7 +33,7 @@ costafot.yeet toggle` from a keybinding) and pick a row:
 
 
 A **Set up browser
-sharing…** row appears until the browser half below is set up.
+sharing…** row appears until the browser + Files half below is set up.
 
 Telegram takes files through its native chat picker — pick the friend, done.
 
@@ -56,14 +56,17 @@ default menu options.
 | An image | **Share to Telegram / Viber** | Image is fetched with your login cookies, then: Telegram opens its "Forward to…" chat picker; Viber gets it on your clipboard — Ctrl+V |
 | A video or its page | **Download video → Telegram / Viber** | Same yt-dlp flow as the bar widget |
 
-## From Files (Nautilus)
+## From Files
 
 <img src="assets/files-menu.png" width="360" alt="the Files context menu">
 
-The same two items on a right-clicked file in Files (needs
-`nautilus-python`; `install.sh` sets it up). Same rules as above: Telegram
-opens its chat picker, Viber takes images via clipboard and everything else
-via drag. One file at a time.
+**Share → Telegram / Viber** on a right-clicked file in Files (`install.sh`
+sets it up, F5 in Files picks it up). Same rules as above: Telegram opens its
+chat picker, Viber takes images via clipboard and everything else via drag.
+One file at a time.
+
+Still on Nautilus instead of Omarchy's new Files? The same two items show up
+there with `nautilus-python`.
 
 ## Via terminal (or your agent)
 
@@ -89,8 +92,8 @@ omarchy-shell costafot.yeet send viber video https://x.com/i/status/123456
 
 
 Optional:
-Brave or Chromium for the right-click share, `nautilus-python` for the Files
-right-click.
+Brave or Chromium for the right-click share, `nautilus-python` if you still
+use Nautilus for files.
 
 ## Install
 
@@ -113,8 +116,9 @@ writes three things, all user-level, nothing system-wide:
 - a `--load-extension` entry in each browser's flags file
   (`brave-flags.conf` / `chromium-flags.conf`) — the same mechanism Omarchy
   uses for its own bundled extensions
-- a symlink in `~/.local/share/nautilus-python/extensions/` for the Files
-  menu (`nautilus -q` to reload)
+- a symlink in `~/.local/share/folio/plugins/` for the Files menu (F5 in
+  Files to reload), or in `~/.local/share/nautilus-python/extensions/` on
+  Nautilus (`nautilus -q`)
 
 Don't like the plugin system? `git clone` + `./install.sh` works
 the same, minus the bar widget.

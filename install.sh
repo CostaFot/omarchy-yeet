@@ -4,8 +4,9 @@
 # (Brave, Chromium) a native host manifest pointing at this checkout's host
 # script, plus the extension itself via --load-extension in that browser's
 # flags file (the same mechanism Omarchy uses for its own bundled
-# extensions — no developer mode, no Load unpacked), plus the optional
-# Nautilus right-click extension. The extension ID comes from the "key"
+# extensions — no developer mode, no Load unpacked), plus the Files
+# right-click entries (Folio's Share menu; Nautilus's, where nautilus-python
+# is installed). The extension ID comes from the "key"
 # already committed in browser/extension/manifest.json, so the normal path writes
 # nothing inside the checkout — which keeps it clean when it lives in
 # ~/.config/omarchy/plugins/ and `omarchy plugin update` runs git pull.
@@ -16,6 +17,7 @@ set -euo pipefail
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 HOST_NAME="com.costa.yeet"
 NAUTILUS_EXT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/nautilus-python/extensions"
+FOLIO_PLUGIN_LINK="${XDG_DATA_HOME:-$HOME/.local/share}/folio/plugins/yeet"
 EXT_DIR="$PROJECT_DIR/browser/extension"
 
 # name|binary|host-manifest dir|flags file. Keep in sync with the manifest
@@ -59,6 +61,10 @@ if [[ ${1:-} == "--uninstall" ]]; then
   if [[ -L $NAUTILUS_EXT_DIR/yeet.py ]]; then
     rm -f "$NAUTILUS_EXT_DIR/yeet.py"
     echo "Removed $NAUTILUS_EXT_DIR/yeet.py (restart Files: nautilus -q)"
+  fi
+  if [[ -L $FOLIO_PLUGIN_LINK ]]; then
+    rm -f "$FOLIO_PLUGIN_LINK"
+    echo "Removed $FOLIO_PLUGIN_LINK (press F5 in Files)"
   fi
   echo "Restart the browser and the extension is gone."
   exit 0
@@ -113,13 +119,30 @@ if [[ ${#configured[@]} -eq 0 ]]; then
   echo "No supported browser found (Brave, Chromium) — skipped the browser half." >&2
 fi
 
+# Folio (Omarchy's Files) right-click Share > Telegram / Viber. Symlinked so
+# the repo stays the source of truth and `omarchy plugin update` reaches it.
+# Folio skips a plugin folder or command anyone but you can write to, so
+# drop group/other write in case the checkout was made under a 002 umask (git
+# tracks only the exec bit, so the checkout stays clean).
+if command -v folio >/dev/null 2>&1; then
+  chmod -R go-w "$PROJECT_DIR/folio/yeet"
+  mkdir -p "$(dirname -- "$FOLIO_PLUGIN_LINK")"
+  ln -sfT "$PROJECT_DIR/folio/yeet" "$FOLIO_PLUGIN_LINK"
+  echo "Installed Folio share menu: $FOLIO_PLUGIN_LINK (press F5 in Files)"
+fi
+
 # Nautilus right-click "Share to ..." (needs the nautilus-python package).
 # Symlinked so the repo stays the source of truth; the extension reads the
 # host path from a manifest installed above, so it needs no configuration.
+# Omarchy replaced Nautilus with Folio, which leaves this link dangling, so
+# take it away once nautilus-python is gone.
 if [[ -e /usr/lib/nautilus/extensions-4/libnautilus-python.so ]]; then
   mkdir -p "$NAUTILUS_EXT_DIR"
   ln -sfT "$PROJECT_DIR/nautilus/yeet.py" "$NAUTILUS_EXT_DIR/yeet.py"
   echo "Installed Nautilus extension: $NAUTILUS_EXT_DIR/yeet.py (restart Files: nautilus -q)"
+elif [[ -L $NAUTILUS_EXT_DIR/yeet.py ]]; then
+  rm -f "$NAUTILUS_EXT_DIR/yeet.py"
+  echo "Removed the Nautilus extension: nautilus-python is no longer installed"
 fi
 
 if [[ ${#configured[@]} -gt 0 ]]; then

@@ -1,8 +1,9 @@
 #!/bin/bash
 
 # Environment probe for the bar widget's panel: which messengers exist,
-# whether yt-dlp is around for the video rows, and whether the browser
-# extension half (install.sh) has been set up. One JSON object on stdout.
+# whether yt-dlp is around for the video rows, and whether the right-click
+# half (install.sh: browser extension, Files menu) has been set up. One JSON
+# object on stdout.
 
 has() {
   if command -v "$1" >/dev/null 2>&1; then echo true; else echo false; fi
@@ -16,6 +17,13 @@ for manifest in \
   "$HOME/.config/chromium/NativeMessagingHosts/com.costa.yeet.json"; do
   [[ -f $manifest ]] && extension=true
 done
+
+# Folio's Share entries come from the same install.sh run, so an install from
+# before Folio support (or before Folio arrived) gets the setup row back.
+if command -v folio >/dev/null 2>&1 &&
+  [[ ! -f ${XDG_DATA_HOME:-$HOME/.local/share}/folio/plugins/yeet/manifest.json ]]; then
+  extension=false
+fi
 
 printf '{"telegram":%s,"viber":%s,"ytdlp":%s,"extension":%s}\n' \
   "$(has Telegram)" "$(has viber)" "$(has yt-dlp)" "$extension"

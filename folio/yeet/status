@@ -1,0 +1,14 @@
+#!/bin/bash
+
+# Folio poll: offers Share > Telegram / Viber only while that app is
+# installed, asking the same probe the bar panel uses. Folio runs this at
+# start, on F5 and every few minutes; it keeps the answer in memory.
+
+set -euo pipefail
+
+YEET_DIR="$(cd -- "$(dirname -- "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
+
+"$YEET_DIR/scripts/plugin-status" | jq -c '{actions: [
+  (if .telegram then "telegram" else empty end),
+  (if .viber then "viber" else empty end)
+]}'

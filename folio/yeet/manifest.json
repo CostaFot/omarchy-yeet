@@ -1,0 +1,11 @@
+{
+  "folio": 1,
+  "requires": ["jq", "python3"],
+  "poll": { "command": ["./status"], "every": 600 },
+  "actions": [
+    { "id": "telegram", "label": "Telegram", "menu": "share", "files": true, "single": true,
+      "command": ["./share", "telegram"], "busy": "Sharing %1 to Telegram…" },
+    { "id": "viber", "label": "Viber", "menu": "share", "files": true, "single": true,
+      "command": ["./share", "viber"], "busy": "Sharing %1 to Viber…" }
+  ]
+}

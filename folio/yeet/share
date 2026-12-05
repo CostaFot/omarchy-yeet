@@ -1,0 +1,16 @@
+#!/bin/bash
+
+# Folio action behind Share > Telegram / Viber: Folio appends the one
+# selected file, and plugin-share's non-interactive file mode hands it to the
+# host, so the host stays the only place that knows how each app takes a file.
+# Usage: share <telegram|viber> <file>
+
+set -euo pipefail
+
+YEET_DIR="$(cd -- "$(dirname -- "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
+
+# Folio ends the action's whole process group once it returns, which would
+# take down what the host leaves running: the wl-copy serving Viber's pasted
+# image forks into the caller's group. A session of its own keeps those
+# alive, and -w still hands Folio the exit status and the error line.
+exec setsid -w "$YEET_DIR/scripts/plugin-share" "$1" file "$2"
